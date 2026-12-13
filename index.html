@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gwiazdy nad Zell - autor Adam Bryks</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23070b1a'/%3E%3Cpath d='M50 14 L58 42 L86 42 L63 58 L72 86 L50 69 L28 86 L37 58 L14 42 L42 42 Z' fill='%23ffd54a'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#050814">
+<style>
+  :root{--bg:#050814;--pan:#0e1428;--ramka:#222c4d;--tekst:#e6ecff;--szary:#8b97b8;--akc:#ffd54a}
+  *{box-sizing:border-box}
+  html,body{overflow-x:hidden;max-width:100%}
+  html.noc{filter:grayscale(1) sepia(1) saturate(7) hue-rotate(-45deg) brightness(.7)}
+  body{margin:0;background:var(--bg);color:var(--tekst);font-family:"Segoe UI",Roboto,Arial,sans-serif}
+  header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:12px 16px 4px}
+  h1{margin:0;font-size:22px} h1 span{color:var(--akc)} header small{color:var(--szary)}
+  .w{max-width:980px;margin:auto;padding:6px 12px 20px}
+  .k{background:var(--pan);border:1px solid var(--ramka);border-radius:14px;padding:12px;margin-top:12px}
+  .gora{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button,select,input[type=text]{background:#1a2347;color:var(--tekst);border:1px solid var(--ramka);border-radius:9px;padding:7px 11px;font-size:14px}
+  button{cursor:pointer}
+  #kNiebo{position:relative}
+  #niebo{width:100%;aspect-ratio:1;display:block;cursor:crosshair;touch-action:manipulation}
+  #kNiebo:fullscreen{background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px}
+  #kNiebo:fullscreen #niebo{width:min(98vw,88vh)}
+  #czasPas{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+  #suwak{flex:1;min-width:180px}
+  #czasOpis{font-weight:700;color:var(--akc);min-width:150px}
+  #info{min-height:60px;line-height:1.55}
+  #info b.n{font-size:18px}
+  .wiersz{display:flex;gap:10px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--ramka);cursor:pointer}
+  .wiersz:hover{background:#16204a}
+  .kr{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+  .duzy{font-size:13px;color:var(--szary);line-height:1.5}
+  label.o{font-size:13px;color:var(--szary)}
+  dialog{background:var(--pan);color:var(--tekst);border:1px solid var(--ramka);border-radius:14px;max-width:440px;width:92vw}
+  dialog::backdrop{background:#000a}
+  dialog input[type=text],dialog select{width:100%;margin-top:3px}
+  footer{color:var(--szary);font-size:12px;padding:0 16px 18px;text-align:center}
+</style>
+</head>
+<body>
+<header><h1>✨ Gwiazdy <span>nad Zell</span></h1><small>autor Adam Bryks 2026 · v1.00</small></header>
+<div class="w">
+  <div class="k" id="kNiebo">
+    <div class="gora">
+      <b id="zegar">--:--</b><span class="duzy" id="stan">liczę niebo…</span><span style="flex:1"></span>
+      <button onclick="otworzUst()">⟳ Obróć / ⚙</button>
+      <button onclick="nocny()" title="czerwony ekran - oczy nie oślepiają się w ciemności">🔴 Tryb nocny</button>
+      <button onclick="pelnyEkran()">⛶ Cały ekran</button>
+    </div>
+    <canvas id="niebo"></canvas>
+    <div id="czasPas">
+      <button onclick="ustawPrzes(0)">Teraz</button>
+      <input type="range" id="suwak" min="-180" max="720" step="10" value="0" oninput="ustawPrzes(+this.value)">
+      <span id="czasOpis">teraz</span>
+    </div>
+    <div class="gora duzy" style="margin-top:6px">
+      <label class="o"><input type="checkbox" id="cLinie" checked onchange="rysuj()"> linie gwiazdozbiorów</label>
+      <label class="o"><input type="checkbox" id="cNazwyGw" checked onchange="rysuj()"> nazwy gwiazdozbiorów</label>
+      <label class="o"><input type="checkbox" id="cWszystkie" onchange="rysuj()"> nazwy wszystkich gwiazd</label>
+    </div>
+  </div>
+
+  <div class="k">
+    <div id="info"><b>👆 Kliknij gwiazdę na niebie</b>, a dowiesz się, jak się nazywa.<br>
+      <span class="duzy">Środek koła = dokładnie nad głową, brzeg = horyzont. Najjaśniejsze kropki z kolorowym napisem to planety i Księżyc – one nie migoczą jak gwiazdy.</span></div>
+  </div>
+
+  <div class="k">
+    <b style="color:var(--akc)">🌟 Najjaśniejsze teraz nad horyzontem</b>
+    <div id="lista" class="duzy" style="margin-top:6px">liczę…</div>
+  </div>
+</div>
+<footer>Pozycje planet: astronomy-engine · gwiazdy: własny katalog najjaśniejszych gwiazd · autor Adam Bryks 2026</footer>
+
+<dialog id="ust">
+  <h3>⚙ Ustawienia</h3>
+  <label class="o">W którą stronę patrzysz z balkonu (ta strona będzie u góry koła)</label>
+  <select id="uObr">
+    <option value="0">N – północ</option><option value="45">NE – północny wschód</option>
+    <option value="90">E – wschód</option><option value="135">SE – południowy wschód</option>
+    <option value="180">S – południe</option><option value="225">SW – południowy zachód</option>
+    <option value="270">W – zachód</option><option value="315">NW – północny zachód</option>
+  </select>
+  <label class="o" style="display:block;margin-top:10px">Moje położenie</label>
+  <div style="display:flex;gap:8px"><input type="text" id="uLat" inputmode="decimal"><input type="text" id="uLon" inputmode="decimal"></div>
+  <p class="duzy">Ustawienia są wspólne ze stroną Satelity.</p>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button onclick="document.getElementById('ust').close()">Anuluj</button>
+    <button onclick="zapiszUst()" style="background:#c79a1c;color:#111;font-weight:bold">Zapisz</button></div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+<script>
+// ================= Gwiazdy nad Zell - autor Adam Bryks 2026 =================
+const RAD = Math.PI / 180;
+// wspolne ustawienia ze strona Satelity (ta sama domena rumburak7.github.io)
+let ja = { lat: 48.3483, lon: 8.0569, obr: 0 };
+try { const z = JSON.parse(localStorage.getItem('satUst') || 'null'); if (z && z.lat) ja = Object.assign(ja, z); } catch (e) {}
+
+const GWIAZDOZBIORY = {
+  Ori: 'Orion', Tau: 'Byk', Gem: 'Bliźnięta', Aur: 'Woźnica', CMa: 'Wielki Pies', CMi: 'Mały Pies', Leo: 'Lew',
+  UMa: 'Wielka Niedźwiedzica', UMi: 'Mała Niedźwiedzica', Cas: 'Kasjopeja', Per: 'Perseusz', And: 'Andromeda',
+  Peg: 'Pegaz', Cyg: 'Łabędź', Lyr: 'Lutnia', Aql: 'Orzeł', Boo: 'Wolarz', Vir: 'Panna', Sco: 'Skorpion',
+  PsA: 'Ryba Południowa', Cet: 'Wieloryb', Ari: 'Baran', Lep: 'Zając', Hya: 'Hydra', CrB: 'Korona Północna',
+  Dra: 'Smok', Oph: 'Wężownik'
+};
+// nazwa, rektascensja (godz.), deklinacja (st.), jasnosc (mniej = jasniejsza), gwiazdozbior
+const GW = [
+  ['Betelgeza',5.919,7.407,0.45,'Ori'],['Rigel',5.242,-8.202,0.18,'Ori'],['Bellatrix',5.419,6.350,1.64,'Ori'],
+  ['Mintaka',5.533,-0.299,2.23,'Ori'],['Alnilam',5.604,-1.202,1.69,'Ori'],['Alnitak',5.679,-1.943,1.77,'Ori'],
+  ['Saiph',5.796,-9.670,2.07,'Ori'],['Meissa',5.585,9.934,3.39,'Ori'],
+  ['Aldebaran',4.599,16.509,0.87,'Tau'],['Elnath',5.438,28.608,1.65,'Tau'],['Plejady',3.791,24.105,1.6,'Tau'],
+  ['ζ Byka',5.627,21.143,3.0,'Tau'],['γ Byka',4.330,15.628,3.65,'Tau'],['ε Byka',4.477,19.180,3.53,'Tau'],
+  ['Polluks',7.755,28.026,1.14,'Gem'],['Kastor',7.577,31.888,1.58,'Gem'],['Alhena',6.629,16.399,1.93,'Gem'],
+  ['Mebsuta',6.732,25.131,3.0,'Gem'],['Tejat',6.383,22.514,2.87,'Gem'],['Wasat',7.335,21.982,3.53,'Gem'],
+  ['Kapella',5.278,45.998,0.08,'Aur'],['Menkalinan',5.992,44.948,1.90,'Aur'],['θ Woźnicy',5.995,37.213,2.62,'Aur'],
+  ['Hassaleh',4.950,33.166,2.69,'Aur'],
+  ['Syriusz',6.752,-16.716,-1.46,'CMa'],['Mirzam',6.378,-17.956,1.98,'CMa'],['Wezen',7.140,-26.393,1.83,'CMa'],
+  ['Adhara',6.977,-28.972,1.50,'CMa'],['Aludra',7.402,-29.303,2.45,'CMa'],
+  ['Procjon',7.655,5.225,0.34,'CMi'],['Gomeisa',7.453,8.289,2.89,'CMi'],
+  ['Regulus',10.139,11.967,1.35,'Leo'],['Denebola',11.818,14.572,2.14,'Leo'],['Algieba',10.333,19.842,2.08,'Leo'],
+  ['Zosma',11.235,20.524,2.56,'Leo'],['Chertan',11.237,15.430,3.33,'Leo'],['η Lwa',10.122,16.763,3.48,'Leo'],
+  ['Adhafera',10.278,23.417,3.44,'Leo'],['Ras Elased',9.764,23.774,2.98,'Leo'],
+  ['Dubhe',11.062,61.751,1.79,'UMa'],['Merak',11.031,56.382,2.37,'UMa'],['Phecda',11.897,53.695,2.44,'UMa'],
+  ['Megrez',12.257,57.033,3.31,'UMa'],['Alioth',12.900,55.960,1.77,'UMa'],['Mizar',13.399,54.925,2.23,'UMa'],
+  ['Alkaid',13.792,49.313,1.86,'UMa'],
+  ['Gwiazda Polarna',2.530,89.264,1.98,'UMi'],['Kochab',14.845,74.156,2.08,'UMi'],['Pherkad',15.345,71.834,3.05,'UMi'],
+  ['Schedar',0.675,56.537,2.24,'Cas'],['Caph',0.153,59.150,2.28,'Cas'],['γ Kasjopei',0.945,60.717,2.15,'Cas'],
+  ['Ruchbah',1.430,60.235,2.66,'Cas'],['Segin',1.907,63.670,3.35,'Cas'],
+  ['Mirfak',3.405,49.861,1.79,'Per'],['Algol',3.136,40.956,2.12,'Per'],['γ Perseusza',3.080,53.506,2.93,'Per'],
+  ['δ Perseusza',3.715,47.788,3.01,'Per'],['ε Perseusza',3.964,40.010,2.89,'Per'],['ζ Perseusza',3.902,31.884,2.85,'Per'],
+  ['Alpheratz',0.140,29.090,2.06,'And'],['Mirach',1.162,35.621,2.05,'And'],['Almach',2.065,42.330,2.10,'And'],
+  ['δ Andromedy',0.655,30.861,3.27,'And'],
+  ['Markab',23.079,15.205,2.49,'Peg'],['Scheat',23.063,28.083,2.42,'Peg'],['Algenib',0.221,15.184,2.83,'Peg'],
+  ['Enif',21.736,9.875,2.38,'Peg'],
+  ['Deneb',20.690,45.280,1.25,'Cyg'],['Sadr',20.370,40.257,2.23,'Cyg'],['Gienah',20.770,33.970,2.48,'Cyg'],
+  ['δ Łabędzia',19.750,45.131,2.87,'Cyg'],['Albireo',19.512,27.960,3.05,'Cyg'],
+  ['Wega',18.616,38.784,0.03,'Lyr'],['Sheliak',18.835,33.363,3.5,'Lyr'],['Sulafat',18.982,32.690,3.25,'Lyr'],
+  ['Altair',19.846,8.868,0.77,'Aql'],['Tarazed',19.771,10.613,2.72,'Aql'],['Alshain',19.922,6.407,3.71,'Aql'],
+  ['Arktur',14.261,19.182,-0.05,'Boo'],['Izar',14.750,27.074,2.37,'Boo'],['Muphrid',13.911,18.398,2.68,'Boo'],
+  ['Seginus',14.535,38.308,3.03,'Boo'],
+  ['Spika',13.420,-11.161,0.98,'Vir'],['Antares',16.490,-26.432,1.06,'Sco'],['Fomalhaut',22.961,-29.622,1.16,'PsA'],
+  ['Menkar',3.038,4.090,2.54,'Cet'],['Diphda',0.727,-17.987,2.04,'Cet'],
+  ['Hamal',2.120,23.462,2.00,'Ari'],['Sheratan',1.911,20.808,2.64,'Ari'],
+  ['Arneb',5.546,-17.822,2.58,'Lep'],['Alphard',9.460,-8.659,1.98,'Hya'],['Alphecca',15.578,26.715,2.23,'CrB'],
+  ['Eltanin',17.943,51.489,2.24,'Dra'],['Rasalhague',17.582,12.560,2.08,'Oph']
+];
+const LINIE = [
+  ['Betelgeza','Meissa'],['Meissa','Bellatrix'],['Betelgeza','Alnitak'],['Bellatrix','Mintaka'],['Mintaka','Alnilam'],
+  ['Alnilam','Alnitak'],['Alnitak','Saiph'],['Mintaka','Rigel'],
+  ['Aldebaran','ζ Byka'],['Aldebaran','ε Byka'],['ε Byka','Elnath'],['Aldebaran','γ Byka'],
+  ['Kastor','Mebsuta'],['Mebsuta','Tejat'],['Polluks','Wasat'],['Wasat','Alhena'],['Kastor','Polluks'],
+  ['Kapella','Menkalinan'],['Menkalinan','θ Woźnicy'],['θ Woźnicy','Elnath'],['Elnath','Hassaleh'],['Hassaleh','Kapella'],
+  ['Syriusz','Mirzam'],['Syriusz','Wezen'],['Wezen','Adhara'],['Wezen','Aludra'],
+  ['Procjon','Gomeisa'],
+  ['Regulus','η Lwa'],['η Lwa','Algieba'],['Algieba','Adhafera'],['Adhafera','Ras Elased'],['Algieba','Zosma'],
+  ['Zosma','Denebola'],['Denebola','Chertan'],['Chertan','Regulus'],['Zosma','Chertan'],
+  ['Dubhe','Merak'],['Merak','Phecda'],['Phecda','Megrez'],['Megrez','Dubhe'],['Megrez','Alioth'],['Alioth','Mizar'],['Mizar','Alkaid'],
+  ['Kochab','Pherkad'],
+  ['Caph','Schedar'],['Schedar','γ Kasjopei'],['γ Kasjopei','Ruchbah'],['Ruchbah','Segin'],
+  ['Mirfak','γ Perseusza'],['Mirfak','δ Perseusza'],['δ Perseusza','ε Perseusza'],['ε Perseusza','ζ Perseusza'],['Mirfak','Algol'],
+  ['Alpheratz','δ Andromedy'],['δ Andromedy','Mirach'],['Mirach','Almach'],
+  ['Markab','Scheat'],['Scheat','Alpheratz'],['Alpheratz','Algenib'],['Algenib','Markab'],['Markab','Enif'],
+  ['Deneb','Sadr'],['Sadr','Albireo'],['δ Łabędzia','Sadr'],['Sadr','Gienah'],
+  ['Wega','Sheliak'],['Sheliak','Sulafat'],['Sulafat','Wega'],
+  ['Tarazed','Altair'],['Altair','Alshain'],
+  ['Arktur','Izar'],['Izar','Seginus'],['Arktur','Muphrid'],
+  ['Hamal','Sheratan']
+];
+const OPISY = {
+  'Syriusz': 'Najjaśniejsza gwiazda całego nocnego nieba, tylko 8,6 roku świetlnego od nas. Zimą wieczorem nisko na południu – mocno migocze na różne kolory, bo jej światło przechodzi przez gruby kawał powietrza.',
+  'Kapella': 'Szósta najjaśniejsza gwiazda nieba, żółtawa jak Słońce. Zimą wieczorem stoi prawie nad głową.',
+  'Wega': 'Jedna z najjaśniejszych gwiazd, biało-niebieska. Latem świeci nad głową, zimą wieczorem nisko na północnym zachodzie.',
+  'Arktur': 'Pomarańczowy olbrzym, najjaśniejsza gwiazda północnego nieba. Najlepiej widać go wiosną i latem.',
+  'Rigel': 'Niebiesko-biały nadolbrzym – lewa stopa Oriona. Świeci tysiące razy mocniej niż Słońce.',
+  'Betelgeza': 'Czerwony nadolbrzym – ramię Oriona. Tak wielki, że zmieściłby orbitę Jowisza. Kiedyś wybuchnie jako supernowa.',
+  'Procjon': 'Najjaśniejsza gwiazda Małego Psa. Razem z Syriuszem i Betelgezą tworzy „Trójkąt zimowy”.',
+  'Aldebaran': 'Pomarańczowe „oko Byka”. Obok niego mała gromada w kształcie litery V (Hiady).',
+  'Polluks': 'Pomarańczowa, jaśniejsza z dwóch „głów” Bliźniąt.',
+  'Kastor': 'Biała „głowa” Bliźniąt – w lunecie widać, że to aż sześć gwiazd razem.',
+  'Altair': 'Najjaśniejsza gwiazda Orła, jeden z wierzchołków „Trójkąta letniego” (z Wegą i Denebem).',
+  'Deneb': 'Ogon Łabędzia – bardzo daleki (ok. 2600 lat świetlnych), a mimo to jasny, bo jest gigantyczny.',
+  'Gwiazda Polarna': 'Zawsze dokładnie na północy i stoi w miejscu – całe niebo kręci się wokół niej. Nie jest bardzo jasna, ale bardzo ważna.',
+  'Plejady': 'Gromada „Siedem Sióstr” – mała mgiełka z kilku gwiazd. Ładnie widać ją gołym okiem, a przez lornetkę jest piękna.',
+  'Regulus': 'Serce Lwa – na końcu „sierpa” (wygląda jak odwrócony znak zapytania).',
+  'Mirfak': 'Najjaśniejsza gwiazda Perseusza.',
+  'Algol': '„Gwiazda Diabła” – co 2 dni i 21 godzin na kilka godzin wyraźnie przygasa, bo zasłania ją druga gwiazda.',
+  'Mizar': 'Środkowa gwiazda dyszla Wielkiego Wozu. Obok niej słaba Alkor – dawniej sprawdzano nią dobry wzrok.',
+  'Dubhe': 'Razem z Merakiem wskazuje drogę do Gwiazdy Polarnej: przedłuż linię Merak–Dubhe 5 razy w górę.',
+  'Spika': 'Niebiesko-biała, najjaśniejsza gwiazda Panny – widać ją wiosną.',
+  'Fomalhaut': 'Samotna jasna gwiazda nisko na południu w jesienne wieczory.',
+  'Elnath': 'Róg Byka – dzieli się nią z Woźnicą.',
+  'Hamal': 'Najjaśniejsza gwiazda Barana.',
+  'Alnilam': 'Środkowa z trzech gwiazd „pasa Oriona” – trzy gwiazdy w równym rzędzie, bardzo łatwe do znalezienia.',
+  'Mintaka': 'Jedna z trzech gwiazd pasa Oriona.', 'Alnitak': 'Jedna z trzech gwiazd pasa Oriona.',
+  'Schedar': 'Najjaśniejsza gwiazda Kasjopei – gwiazdozbioru w kształcie litery W.',
+  'Antares': 'Czerwone „serce Skorpiona”, widać je latem nisko na południu.'
+};
+const PLANETY = [
+  { b: 'Venus', n: 'Wenus', k: '#fff2b8', o: 'Planeta! Najjaśniejszy punkt na niebie po Księżycu – „Gwiazda Poranna” albo „Wieczorna”. Nie migocze.' },
+  { b: 'Jupiter', n: 'Jowisz', k: '#ffd9a0', o: 'Największa planeta. Bardzo jasna, świeci spokojnym, nieruchomym światłem. Przez lornetkę widać jej 4 księżyce jako kropeczki.' },
+  { b: 'Mars', n: 'Mars', k: '#ff7a50', o: 'Czerwona planeta – wyraźnie pomarańczowo-czerwona i nie migocze.' },
+  { b: 'Saturn', n: 'Saturn', k: '#e8d48a', o: 'Planeta z pierścieniami (widać je przez małą lunetę). Żółtawa, spokojne światło.' },
+  { b: 'Mercury', n: 'Merkury', k: '#d0d0d0', o: 'Mała planeta, zawsze nisko przy Słońcu o zmierzchu albo świcie – trudno ją złapać.' },
+  { b: 'Moon', n: 'Księżyc', k: '#fffbe0', o: '' }
+];
+const STRONY = ['N','NE','E','SE','S','SW','W','NW'];
+const STRONA_PL = { N:'północ', NE:'północny wschód', E:'wschód', SE:'południowy wschód', S:'południe', SW:'południowy zachód', W:'zachód', NW:'północny zachód' };
+const strona = az => STRONY[Math.round(az / 45) % 8];
+
+let przes = 0, obiekty = [], wybrany = null;
+const cv = document.getElementById('niebo'), cx = cv.getContext('2d');
+
+function czasNieba(){ return new Date(Date.now() + przes * 60000); }
+function ustawPrzes(m){
+  przes = m; document.getElementById('suwak').value = m;
+  const d = czasNieba(), g = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const dz = d.getDate() !== new Date().getDate() ? ' (jutro)' : '';
+  document.getElementById('czasOpis').textContent = m === 0 ? 'teraz' : (m > 0 ? 'za ' : '') + (m < 0 ? Math.round(-m / 6) / 10 + ' h temu' : Math.round(m / 6) / 10 + ' h') + ' · ' + g + dz;
+  licz(); rysuj();
+}
+
+// ---------- obliczenia ----------
+function licz(){
+  if (typeof Astronomy === 'undefined') { document.getElementById('stan').textContent = '⚠ nie wczytała się biblioteka (internet?)'; return; }
+  const d = czasNieba(), ob = new Astronomy.Observer(ja.lat, ja.lon, 300);
+  obiekty = [];
+  for (const [n, ra, dec, mag, gz] of GW) {
+    const h = Astronomy.Horizon(d, ob, ra, dec, 'normal');
+    obiekty.push({ n, az: h.azimuth, el: h.altitude, mag, gz, typ: 'gw' });
+  }
+  for (const p of PLANETY) {
+    try {
+      const eq = Astronomy.Equator(p.b, d, ob, true, true), h = Astronomy.Horizon(d, ob, eq.ra, eq.dec, 'normal');
+      let mag = -12.5, o = p.o;
+      if (p.b === 'Moon') {
+        const f = Astronomy.MoonPhase(d);
+        o = 'Faza: ' + (f < 22 ? 'nów' : f < 68 ? 'rośnie' : f < 112 ? 'pierwsza kwadra' : f < 158 ? 'prawie pełnia' : f < 202 ? 'pełnia' : f < 248 ? 'po pełni' : f < 292 ? 'ostatnia kwadra' : 'maleje') +
+            '. Jasny Księżyc zagłusza słabsze gwiazdy – najwięcej gwiazd widać przy nowiu.';
+      } else mag = Astronomy.Illumination(p.b, d).mag;
+      obiekty.push({ n: p.n, az: h.azimuth, el: h.altitude, mag, k: p.k, o, typ: p.b === 'Moon' ? 'ks' : 'pl' });
+    } catch (e) {}
+  }
+  const sl = Astronomy.Horizon(d, ob, Astronomy.Equator('Sun', d, ob, true, true).ra, Astronomy.Equator('Sun', d, ob, true, true).dec, 'normal').altitude;
+  document.getElementById('stan').textContent = sl > 0 ? '☀ jest dzień – gwiazd teraz nie widać (przesuń czas na wieczór)' : sl > -6 ? '🌆 zmierzch – widać tylko najjaśniejsze' : sl > -12 ? '🌙 ciemnieje – widać coraz więcej gwiazd' : '🌌 noc – najlepszy czas na gwiazdy';
+  document.getElementById('zegar').textContent = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  pokazListe();
+  if (wybrany) { const w = obiekty.find(o => o.n === wybrany); if (w) pokazInfo(w); }
+}
+
+// ---------- rysowanie ----------
+let S = 1, C = 0, R = 0;
+function XY(az, el){ const r = R * (90 - el) / 90, a = (az - (ja.obr || 0)) * RAD; return [C + r * Math.sin(a), C - r * Math.cos(a)]; }
+function rysuj(){
+  const szer = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, W = Math.round(szer * dpr);
+  if (cv.width !== W) { cv.width = W; cv.height = W; }
+  S = W / 700; C = W / 2; R = W / 2 - 34 * S;
+  cx.fillStyle = '#02040c'; cx.fillRect(0, 0, W, W);
+  const gr = cx.createRadialGradient(C, C, 0, C, C, R);
+  gr.addColorStop(0, '#070d24'); gr.addColorStop(1, '#0c1838');
+  cx.fillStyle = gr; cx.beginPath(); cx.arc(C, C, R, 0, 7); cx.fill();
+  cx.strokeStyle = '#1f2c55'; cx.lineWidth = 1.5 * S;
+  [30, 60].forEach(e => { cx.beginPath(); cx.arc(C, C, R * (90 - e) / 90, 0, 7); cx.stroke(); });
+  cx.strokeStyle = '#3a4b80'; cx.lineWidth = 2 * S; cx.beginPath(); cx.arc(C, C, R, 0, 7); cx.stroke();
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  STRONY.forEach((t, i) => { const q = (i * 45 - (ja.obr || 0)) * RAD;
+    cx.fillStyle = t === 'N' ? '#ff6b6b' : '#8b97b8'; cx.font = (t.length === 1 ? 'bold ' + 24 * S : 15 * S) + 'px Segoe UI, Arial';
+    cx.fillText(t, C + (R + 17 * S) * Math.sin(q), C - (R + 17 * S) * Math.cos(q)); });
+
+  const mapa = {}; obiekty.forEach(o => mapa[o.n] = o);
+  // linie gwiazdozbiorow
+  if (document.getElementById('cLinie').checked) {
+    cx.strokeStyle = 'rgba(110,150,255,.35)'; cx.lineWidth = 1.3 * S;
+    for (const [a, b] of LINIE) { const p = mapa[a], q = mapa[b]; if (!p || !q || (p.el < -5 && q.el < -5)) continue;
+      if (p.el < 0 || q.el < 0) continue;
+      const [x1, y1] = XY(p.az, p.el), [x2, y2] = XY(q.az, q.el); cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke(); }
+  }
+  // nazwy gwiazdozbiorow (srodek widocznych gwiazd)
+  if (document.getElementById('cNazwyGw').checked) {
+    const sumy = {};
+    obiekty.filter(o => o.typ === 'gw' && o.el > 3).forEach(o => { const [x, y] = XY(o.az, o.el); const s = sumy[o.gz] || (sumy[o.gz] = { x: 0, y: 0, n: 0 }); s.x += x; s.y += y; s.n++; });
+    cx.font = 'italic ' + 15 * S + 'px Segoe UI, Arial'; cx.fillStyle = 'rgba(140,170,255,.55)';
+    for (const k in sumy) if (sumy[k].n >= 2) cx.fillText(GWIAZDOZBIORY[k].toUpperCase(), sumy[k].x / sumy[k].n, sumy[k].y / sumy[k].n + 22 * S);
+  }
+  // gwiazdy
+  const wszystkie = document.getElementById('cWszystkie').checked;
+  cx.textAlign = 'left';
+  for (const o of obiekty.filter(o => o.typ === 'gw')) {
+    if (o.el < 0) continue;
+    const [x, y] = XY(o.az, o.el), r = Math.max(1.3, 4.8 - o.mag * 1.15) * S;
+    if (o.mag < 1.2) { cx.fillStyle = 'rgba(255,255,255,.18)'; cx.beginPath(); cx.arc(x, y, r * 2.3, 0, 7); cx.fill(); }
+    cx.fillStyle = o.n === 'Plejady' ? '#cfe0ff' : '#ffffff'; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
+    if (o.mag < 1.7 || wszystkie || o.n === wybrany || o.n === 'Gwiazda Polarna') {
+      cx.font = (o.mag < 1 ? 'bold ' + 16 * S : 14 * S) + 'px Segoe UI, Arial';
+      cx.fillStyle = o.mag < 1 ? '#ffe9a8' : '#aebbe0'; cx.fillText(o.n, x + r + 5 * S, y);
+    }
+  }
+  // planety i Ksiezyc
+  for (const o of obiekty.filter(o => o.typ !== 'gw')) {
+    if (o.el < 0) continue;
+    const [x, y] = XY(o.az, o.el), r = (o.typ === 'ks' ? 13 : Math.max(5, 7.5 - o.mag)) * S;
+    cx.fillStyle = o.k; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
+    cx.font = 'bold ' + 18 * S + 'px Segoe UI, Arial'; cx.fillStyle = o.k; cx.fillText(o.n, x + r + 6 * S, y);
+  }
+  // wybrany
+  if (wybrany) { const o = mapa[wybrany]; if (o && o.el > 0) { const [x, y] = XY(o.az, o.el);
+    cx.strokeStyle = '#ffd54a'; cx.lineWidth = 2.5 * S; cx.beginPath(); cx.arc(x, y, 16 * S, 0, 7); cx.stroke(); } }
+  cx.fillStyle = '#fff'; cx.fillRect(C - 6 * S, C - S, 12 * S, 2 * S); cx.fillRect(C - S, C - 6 * S, 2 * S, 12 * S);
+  cx.font = 13 * S + 'px Segoe UI, Arial'; cx.fillStyle = '#56648a'; cx.textAlign = 'right';
+  if (ja.obr) cx.fillText('⟳ u góry: ' + strona(ja.obr), W - 10 * S, W - 12 * S);
+}
+
+// ---------- klikniecie ----------
+cv.addEventListener('click', ev => {
+  const b = cv.getBoundingClientRect(), k = cv.width / b.width, x = (ev.clientX - b.left) * k, y = (ev.clientY - b.top) * k;
+  let naj = null, nd = 28 * S;
+  for (const o of obiekty) { if (o.el < 0) continue; const [ox, oy] = XY(o.az, o.el), d = Math.hypot(ox - x, oy - y); if (d < nd) { nd = d; naj = o; } }
+  if (naj) { wybrany = naj.n; pokazInfo(naj); rysuj(); }
+});
+function wybierz(n){ wybrany = n; const o = obiekty.find(o => o.n === n); if (o) pokazInfo(o); rysuj(); }
+function jasnoscOpis(m){ return m < -3 ? 'oślepiająco jasna' : m < 0 ? 'bardzo jasna' : m < 1 ? 'jasna' : m < 2 ? 'dobrze widoczna' : m < 3 ? 'średnia' : 'słaba – trzeba ciemnego nieba'; }
+function pokazInfo(o){
+  const gdzie = o.el > 0 ? `<b>${STRONA_PL[strona(o.az)]}</b>, ${Math.round(o.el)}° nad horyzontem` : 'teraz pod horyzontem';
+  let t = '';
+  if (o.typ === 'gw') {
+    t = `<b class="n">⭐ ${o.n}</b> – gwiazdozbiór <b>${GWIAZDOZBIORY[o.gz]}</b><br>Gdzie: ${gdzie} · ${jasnoscOpis(o.mag)}` +
+        (OPISY[o.n] ? `<br><span class="duzy">${OPISY[o.n]}</span>` : '');
+  } else {
+    t = `<b class="n" style="color:${o.k}">${o.typ === 'ks' ? '🌙' : '🪐'} ${o.n}</b>${o.typ === 'pl' ? ' – to nie gwiazda, tylko planeta!' : ''}<br>Gdzie: ${gdzie}` +
+        `<br><span class="duzy">${o.o}</span>`;
+  }
+  document.getElementById('info').innerHTML = t;
+}
+function pokazListe(){
+  const lista = obiekty.filter(o => o.el > 5).sort((a, b) => a.mag - b.mag).slice(0, 12);
+  document.getElementById('lista').innerHTML = lista.length ? lista.map(o =>
+    `<div class="wiersz" onclick="wybierz('${o.n.replace(/'/g, "\\'")}')"><span class="kr" style="background:${o.k || '#fff'}"></span>` +
+    `<div><b style="color:${o.k || 'var(--tekst)'};font-size:14px">${o.n}</b>${o.typ === 'pl' ? ' (planeta)' : o.typ === 'gw' ? ' · ' + GWIAZDOZBIORY[o.gz] : ''}` +
+    `<br>${STRONA_PL[strona(o.az)]}, ${Math.round(o.el)}° nad horyzontem</div></div>`).join('') : 'nic nad horyzontem';
+}
+
+// ---------- ustawienia, tryb nocny, caly ekran ----------
+function otworzUst(){ document.getElementById('uObr').value = String(Math.round((ja.obr || 0) / 45) * 45 % 360);
+  document.getElementById('uLat').value = ja.lat; document.getElementById('uLon').value = ja.lon; document.getElementById('ust').showModal(); }
+function zapiszUst(){
+  ja.obr = parseInt(document.getElementById('uObr').value, 10) || 0;
+  const la = parseFloat(document.getElementById('uLat').value.replace(',', '.')), lo = parseFloat(document.getElementById('uLon').value.replace(',', '.'));
+  if (la > -90 && la < 90 && la !== 0) ja.lat = la; if (lo > -180 && lo < 180) ja.lon = lo;
+  try { const z = JSON.parse(localStorage.getItem('satUst') || '{}'); localStorage.setItem('satUst', JSON.stringify(Object.assign(z, ja))); } catch (e) {}
+  document.getElementById('ust').close(); licz(); rysuj();
+}
+function nocny(){ const n = document.documentElement.classList.toggle('noc'); try { localStorage.setItem('gwNoc', n ? '1' : '0'); } catch (e) {} }
+function pelnyEkran(){ const k = document.getElementById('kNiebo');
+  if (document.fullscreenElement) document.exitFullscreen(); else if (k.requestFullscreen) k.requestFullscreen(); else if (k.webkitRequestFullscreen) k.webkitRequestFullscreen(); }
+document.addEventListener('fullscreenchange', () => setTimeout(rysuj, 100));
+window.addEventListener('resize', rysuj);
+
+// ---------- start ----------
+try { if (localStorage.getItem('gwNoc') === '1') document.documentElement.classList.add('noc'); } catch (e) {}
+licz(); rysuj();
+setInterval(() => { if (przes === 0) { licz(); rysuj(); } }, 30000);
+</script>
+</body>
+</html>
